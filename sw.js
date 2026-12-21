@@ -1,5 +1,7 @@
 const BASE = '/Acrobat/';
-const CACHE = 'oryxen-pdf-v2';
+const CACHE = 'oryxen-pdf-v3';
+// The OCR program and languages are large and change rarely: they survive app updates.
+const OCR_CACHE = 'oryxen-ocr-v1';
 const PRECACHE = ['', 'index.html', 'manifest.json', 'icons/icon.svg', 'icons/favicon.svg'].map((path) => BASE + path);
 
 self.addEventListener('install', (e) => {
@@ -11,7 +13,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE && k !== OCR_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -24,7 +26,8 @@ self.addEventListener('fetch', (e) => {
       return fetch(e.request).then((res) => {
         if (!res || res.status !== 200 || res.type === 'opaque') return res;
         const clone = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, clone));
+        const isOcr = new URL(e.request.url).pathname.startsWith(BASE + 'ocr/');
+        caches.open(isOcr ? OCR_CACHE : CACHE).then((c) => c.put(e.request, clone));
         return res;
       });
     }).catch(() => caches.match(BASE))
